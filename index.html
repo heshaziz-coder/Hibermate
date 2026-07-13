@@ -51,7 +51,7 @@
   }
 
   * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; overflow-x: hidden; }
+  html, body { margin: 0; padding: 0; }
   body { font-family: var(--font-family); background: #000; }
 
   /* ---------- Section 1: Hero Video ---------- */
@@ -339,27 +339,31 @@
     height: 56.25vw; /* 16:9 starting state */
     border-radius: 0;
   }
+  @media (max-width: 734px) {
+    /* Mobile starts full-bleed (fills the whole screen, cropped left/right to portrait)
+       instead of the desktop's 16:9 strip — matches the Magneto landing page. */
+    .image-shrink-frame { width: 100vw; height: 100svh; }
+  }
   .image-shrink-frame img,
   .image-shrink-frame video {
     position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0;
   }
   .image-shrink-frame img:first-child { opacity: 1; }
+  /* "Silent" sits above-left of the grown video, "Hibernate" below-right of it, in the white
+     section background (not overlaid on the video) — capping the grow size at 80% keeps a
+     margin around the frame for them to live in. Positioned via JS-computed left/top/
+     right/bottom (an edge each word grows away from, not a centered point) so a long word
+     can't overflow the viewport regardless of how big the frame gets. */
   .slide-word {
     position: absolute;
-    top: 50%;
-    left: 50%;
-    z-index: 1;
-    opacity: var(--word-opacity, 0.5);
+    z-index: 3;
+    opacity: 0;
     white-space: nowrap;
     font-size: clamp(1.75rem, 3.5vw, 3rem);
     font-weight: 600;
     letter-spacing: -0.01em;
     color: var(--color-text-primary-light);
   }
-  /* Anchored by the edge facing the video (not the word's own center) so "Silent" and
-     "Hibernate" sit the same distance from the video box despite their different widths. */
-  .slide-word--left { transform: translate(-100%, -50%) translateX(var(--x, 0px)); }
-  .slide-word--right { transform: translate(0%, -50%) translateX(var(--x, 0px)); }
   @media (prefers-reduced-motion: reduce) {
     .image-shrink-stage { min-height: 0; }
     .image-shrink-sticky { position: static; height: auto; padding: 48px 0; }
@@ -367,9 +371,13 @@
     .image-shrink-frame { width: 26vw; height: 26vw; border-radius: 24px; }
     .image-shrink-frame img { opacity: 0; }
     .image-shrink-frame video { opacity: 1; }
-    .slide-word { opacity: 1; }
-    .slide-word--left { --x: -18.7vw; }
-    .slide-word--right { --x: 18.7vw; }
+    /* Self-contained positioning (not the JS-driven left/top/right/bottom above) since this
+       fallback shows a small static tile, not the scroll-driven near-edge grow. */
+    .slide-word {
+      top: 50%; opacity: 1;
+    }
+    .slide-word--left { right: calc(50% + 13vw + 20px); transform: translateY(-50%); }
+    .slide-word--right { left: calc(50% + 13vw + 20px); transform: translateY(-50%); }
   }
 
   /* ---------- Section 4: Video Grow + USPs ---------- */
@@ -453,6 +461,18 @@
     line-height: 1.15;
   }
 
+  @media (max-width: 734px) {
+    /* All 4 USPs centering on the same middle band hides the product behind text for the
+       whole phase. Alternating top/bottom instead — odd ones near the top edge, even ones
+       near the bottom — keeps the video's center clear each time. The enter/hold/exit
+       translateY the script applies is relative to whichever anchor is set here, so no script
+       change is needed. */
+    .video-grow-usps { top: 0; bottom: 0; height: auto; transform: none; }
+    .video-grow-usps .usp { top: auto; bottom: auto; left: 8vw; right: 8vw; }
+    .video-grow-usps .usp:nth-child(odd) { top: 10%; }
+    .video-grow-usps .usp:nth-child(even) { bottom: 10%; }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .video-grow-stage { min-height: 0; }
     .video-grow-sticky { position: static; height: auto; padding: 48px 0; }
@@ -492,6 +512,15 @@
     overflow: hidden;
     width: 100vw;
     height: 100svh; /* full-bleed from the very first frame */
+  }
+
+  @media (max-width: 734px) {
+    /* Full 100svh height forces the canvas's cover-fit to crop almost all of the frame's
+       width away on a narrow/tall phone screen. A shorter, centered box shows much more of
+       each frame, and leaves real empty space above it in the sticky viewport for the text
+       (see .video-scrub-text below) instead of overlapping the product. */
+    .video-scrub-sticky { display: flex; align-items: center; justify-content: center; }
+    .video-scrub-frame { height: 75vw; overflow: visible; }
   }
 
   .video-scrub-frame canvas {
@@ -535,6 +564,15 @@
     font-weight: var(--fw-headline);
     letter-spacing: var(--ls-headline);
     line-height: 1.2;
+  }
+
+  @media (max-width: 734px) {
+    /* Sits in the (now generous) empty space above the shrunk frame instead of over the
+       product — anchored to the frame's own top edge (bottom: 100%) rather than a guessed
+       pixel offset, so it holds regardless of frame height. Needs .video-scrub-frame's
+       overflow: visible above, since this text is a child of the frame and would otherwise
+       get clipped by sitting outside its box. */
+    .video-scrub-text { top: auto; bottom: 100%; margin-bottom: var(--space-4); }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -738,6 +776,10 @@
   }
 
   @media (max-width: 734px) {
+    /* Fills the whole screen (matching the hero's 100svh treatment) instead of the 16:9
+       ratio, which is only ~220px tall at mobile widths — object-fit:cover on the video
+       just crops more off its left/right to cover the taller box. */
+    .video-cta-media { aspect-ratio: auto; height: 100svh; }
     .video-cta-content { padding: 0 10%; }
   }
 </style>
@@ -1131,6 +1173,7 @@
     // GROW_END - 1          : two words slide out from behind the video, left + right
     var SHRINK_END = 0.5;
     var GROW_END = 0.65;
+    var WORD_GAP = 24; // px gap between each word and the grown frame's edge
 
     function lerp(a, b, t) {
       return a + (b - a) * t;
@@ -1153,10 +1196,16 @@
       var growT = clamp01((progress - SHRINK_END) / (GROW_END - SHRINK_END));
       var wordsT = clamp01((progress - GROW_END) / (1 - GROW_END));
 
+      var isMobile = viewportWidth <= 734;
+      // Full-bleed on mobile (fills the whole screen, cropped left/right to portrait);
+      // unchanged 16:9 strip on desktop.
       var startWidth = viewportWidth;
-      var startHeight = startWidth * 9 / 16;
+      var startHeight = isMobile ? viewportHeight : startWidth * 9 / 16;
       var smallSize = viewportWidth * 0.2;
-      var grownSize = smallSize * 1.3;
+      // Grows to 80% once the video takes over — capped by viewport height too (not just
+      // width) so it never grows taller than the screen on mobile/short windows, and there's
+      // still a margin around the frame for the words to live in.
+      var grownSize = Math.min(viewportWidth * 0.8, viewportHeight * 0.8);
 
       var width, height;
       if (progress < SHRINK_END) {
@@ -1170,10 +1219,16 @@
       var showVideo = progress >= SHRINK_END;
       var activeImageIndex = Math.min(imageCount - 1, Math.floor(shrinkT * imageCount));
 
-      var wordOffset = grownSize * 0.72;
-      var leftX = -wordOffset * wordsT;
-      var rightX = wordOffset * wordsT;
-      var wordOpacity = lerp(0.05, 1, wordsT);
+      // "Silent" sits above-left of the frame, "Hibernate" below-right — anchored by the edge
+      // each grows away from (not a centered point), so a word's own width/height never
+      // risks pushing it past the viewport edge no matter the frame size. frameLeft/frameTop
+      // is the frame's fixed margin from the viewport edge once fully grown (grownSize is
+      // constant through this whole phase, since growT completes at GROW_END).
+      var frameLeft = Math.max(0, (viewportWidth - grownSize) / 2);
+      var frameTop = Math.max(0, (viewportHeight - grownSize) / 2);
+      // Fully invisible (0) until the reveal phase starts, not just faint — a linear fade
+      // tied directly to wordsT, no earlier "peek" opacity floor.
+      var wordOpacity = wordsT;
 
       // ---- writes last ----
       frame.style.width = width + "px";
@@ -1185,10 +1240,12 @@
       }
       video.style.opacity = showVideo ? 1 : 0;
 
-      leftWord.style.setProperty("--x", leftX + "px");
-      leftWord.style.setProperty("--word-opacity", wordOpacity);
-      rightWord.style.setProperty("--x", rightX + "px");
-      rightWord.style.setProperty("--word-opacity", wordOpacity);
+      leftWord.style.left = frameLeft + "px";
+      leftWord.style.bottom = (viewportHeight - frameTop + WORD_GAP) + "px";
+      leftWord.style.opacity = wordOpacity;
+      rightWord.style.right = frameLeft + "px";
+      rightWord.style.top = (frameTop + grownSize + WORD_GAP) + "px";
+      rightWord.style.opacity = wordOpacity;
     }
 
     var ticking = false;
